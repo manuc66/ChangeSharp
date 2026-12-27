@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="ChangeSharp">
+  <rect width="128" height="128" rx="26" fill="#3f51b5"/>
+  <g fill="#ffffff">
+    <rect x="24" y="34" width="56" height="10" rx="5"/>
+    <rect x="24" y="59" width="44" height="10" rx="5"/>
+    <rect x="24" y="84" width="50" height="10" rx="5"/>
+  </g>
+  <path d="M88 88V44m0 0-14 14m14-14 14 14" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

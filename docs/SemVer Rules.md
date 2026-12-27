@@ -133,4 +133,4 @@ The `--allow-major` flag is the explicit opt-in at both creation and release, so
 
 ### Known limits
 
-The gates are enforced per command: the `--api-min-level` floor on `validate` and `release`, the `MaxImpact` cap on `new` and `release`. The `prerelease` create/promote path bypasses them: `changesharp prerelease --promote` promotes a pre-release to a final release without any gate check. This matches the pre-existing behavior of `--api-min-level` on that path; if you rely on the gates, run `changesharp validate --api-min-level <level>` (or `changesharp release --allow-major`) as an explicit check before promoting.
+The gates are enforced per command: the `--api-min-level` floor on `validate` and `release`, the `MaxImpact` cap on `new` and `release`. Creating a pre-release (`changesharp prerelease`) does not run these gates. Promotion (`changesharp prerelease --promote`) now enforces both gates before calling `release`; if a gate blocks it, pass `--allow-unsafe-promote` explicitly to bypass (a warning is emitted). `--api-min-level-warn` turns a floor failure into a warning.

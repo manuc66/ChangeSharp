@@ -6,6 +6,9 @@ public class ChangeSharpConfig
     public string UnreleasedDir { get; set; } = ".changesharp/unreleased";
     public string ReleasingDir { get; set; } = ".changesharp/releasing";
     public string PrereleasesDir { get; set; } = ".changesharp/prereleases";
+    /// <summary>Header template for new releases. Placeholders: {version}, {date} (yyyy-MM-dd).</summary>
+    public string ReleaseHeaderTemplate { get; set; } = "## [{version}] - {date}";
+    public VersionDiscoveryConfig VersionDiscovery { get; set; } = new();
     public List<VersionTargetConfig> VersionTargets { get; set; } = new();
     public PreReleaseConfig PreRelease { get; set; } = new();
     public SemverPolicyConfig SemverPolicy { get; set; } = new();
@@ -23,6 +26,13 @@ public class SecurityConfig
 public class FragmentNamingConfig
 {
     public bool IncludeBranchName { get; set; } = true;
+}
+
+public class VersionDiscoveryConfig
+{
+    public bool Enabled { get; set; } = true;
+    /// <summary>Glob patterns for paths to exclude from auto-discovery (e.g. "tests/**", "*.csproj").</summary>
+    public List<string> IgnoredPaths { get; set; } = new();
 }
 
 public class SemverPolicyConfig

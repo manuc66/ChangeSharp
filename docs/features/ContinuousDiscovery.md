@@ -14,7 +14,7 @@ These are automatically added to the `VersionTargets` in your `changesharp.json`
 
 ## 🌍 Polyglot Support (Non-.NET Projects)
 
-While ChangeSharp has native handlers for the files above, it is designed to be **polyglot-first**. You can track versions in any text file using the `Regex` handler in `changesharp.json`.
+While ChangeSharp has native handlers for the files above, it is designed to be **polyglot-first**. You can track versions in any text file using `"Type": "regex"` in `changesharp.json`.
 
 ### Examples for Common Ecosystems
 
@@ -22,7 +22,7 @@ While ChangeSharp has native handlers for the files above, it is designed to be 
 ```json
 {
   "Path": "pyproject.toml",
-  "Handler": "Regex",
+  "Type": "regex",
   "Regex": "version\\s*=\\s*\"(?<version>.*?)\""
 }
 ```
@@ -31,7 +31,7 @@ While ChangeSharp has native handlers for the files above, it is designed to be 
 ```json
 {
   "Path": "Cargo.toml",
-  "Handler": "Regex",
+  "Type": "regex",
   "Regex": "^version\\s*=\\s*\"(?<version>.*?)\""
 }
 ```
@@ -40,7 +40,7 @@ While ChangeSharp has native handlers for the files above, it is designed to be 
 ```json
 {
   "Path": "pom.xml",
-  "Handler": "Regex",
+  "Type": "regex",
   "Regex": "<version>(?<version>.*?)</version>"
 }
 ```
@@ -66,3 +66,33 @@ Run 'changesharp init' to add them to your configuration.
 ```
 
 This ensures that you never forget to update your versioning configuration when the project structure grows.
+
+## Opting out or limiting discovery
+
+For repositories where the version is injected at build time (e.g. `/p:Version=...` in CI) or centralized in `Directory.Build.props`, auto-discovery can report dozens of irrelevant `.csproj` files as untracked. Configure `VersionDiscovery` in `changesharp.json`:
+
+```json
+{
+  "VersionTargets": [
+    { "Path": "Directory.Build.props", "Type": "msbuild" }
+  ],
+  "VersionDiscovery": {
+    "Enabled": false,
+    "IgnoredPaths": ["tests/**", "samples/**", "*.Tests.csproj"]
+  }
+}
+```
+
+Defaults (defined in `ChangeSharpConfig.cs`): `Enabled` is `true` and `IgnoredPaths` is empty. `IgnoredPaths` accepts `/`-separated glob patterns (`*`, `**`, `?`); a pattern without `/` also matches file names at any depth. Setting `Enabled: false` disables both `init` auto-discovery and the `status` untracked-targets warning.
+
+## Preserving an existing changelog
+
+`ReleaseHeaderTemplate` customizes the header written for each new release. Placeholders are `{version}` and `{date}` (`yyyy-MM-dd`); the template must contain `## [{version}]` so future releases can detect the current version. The default is `## [{version}] - {date}`.
+
+```json
+{
+  "ReleaseHeaderTemplate": "## [{version}] - wrapper release"
+}
+```
+
+Freeform prose (paragraphs, blockquotes, tables) under `## [Unreleased]` is preserved on `release`. Handwritten bullet entries there are **not** fragments and are not included in release notes: `status`, `validate`, and `release` emit a warning recommending that you move them into `.changesharp/unreleased/` fragments. Existing files keep their UTF-8 BOM (or lack of BOM) and LF/CRLF line endings.

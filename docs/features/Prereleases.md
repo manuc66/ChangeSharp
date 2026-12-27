@@ -85,6 +85,8 @@ Example output:
 Promote the latest pre-release to a final release:
 `changesharp prerelease --promote`
 
+Promotion applies the same safety gates as `release` (`--api-min-level` floor and `SemverPolicy.MaxImpact` cap). If a gate blocks the promotion, pass `--allow-unsafe-promote` to bypass it explicitly (a warning is emitted). Use `--api-min-level <level>` on the promote command to require a minimum API impact, or `--api-min-level-warn` to warn instead of failing.
+
 Example: `1.4.0-feature-payment-api.3` → `1.4.0`
 
 Preview without making changes:

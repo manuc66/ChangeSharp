@@ -329,4 +329,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Counter-examples: ""What makes unicorns cry?"".
 "));
     }
+
+    [Test]
+    public void Release_PreservesFreeformProseUnderUnreleased()
+    {
+        const string prose = "> Maturity is tracked per feature in [docs/status.md](docs/status.md). Entries\n> below include preview and prototype work.";
+        var changelog = new ChangeLog($@"# Changelog
+
+## [Unreleased]
+
+{prose}
+
+## [0.1.0] - 2024-01-01
+
+### Added
+- Initial
+");
+
+        var result = changelog.ReleaseWithVersion(new DateTime(2024, 6, 1), null, "### Added\n- New feature").ToString();
+
+        Assert.That(result, Does.Contain($"## [Unreleased]\n\n{prose}\n\n## [0.2.0] - 2024-06-01"));
+        Assert.That(result, Does.Contain("- Initial"));
+        Assert.That(new ChangeLog(result).GetUnreleasedProse(), Is.EqualTo(prose));
+    }
+
+    [Test]
+    public void UpdateUnReleased_PreservesFreeformProseUnderUnreleased()
+    {
+        const string prose = "> Project-specific note that must not be lost.";
+        var changelog = new ChangeLog($@"# Changelog
+
+## [Unreleased]
+
+{prose}
+
+## [0.1.0] - 2024-01-01
+
+### Added
+- Initial
+");
+
+        var result = changelog.UpdateUnReleased("### Added\n- New feature").ToString();
+
+        Assert.That(result, Does.Contain(prose));
+        Assert.That(result, Does.Contain("- New feature"));
+    }
+
+    [Test]
+    public void Release_PreservesCrlfLineEndings()
+    {
+        string crlfInput = "# Changelog\r\n\r\n## [Unreleased]\r\n\r\n## [0.1.0] - 2024-01-01\r\n\r\n### Added\r\n- Initial\r\n";
+
+        string result = new ChangeLog(crlfInput)
+            .ReleaseWithVersion(new DateTime(2024, 6, 1), null, "### Added\n- New feature")
+            .ToString();
+
+        Assert.That(result, Does.Not.Contain("\r\n\r\n\r\n"));
+        Assert.That(result.Replace("\r\n", ""), Does.Not.Contain("\n"));
+        Assert.That(result, Does.Contain("## [0.2.0] - 2024-06-01\r\n\r\n### Added\r\n- New feature"));
+    }
+
+    [Test]
+    public void Release_UsesConfiguredHeaderTemplate()
+    {
+        var changelog = new ChangeLog("# Changelog\n\n## [Unreleased]\n\n## [0.1.0] - wrapper release\n")
+        {
+            ReleaseHeaderTemplate = "## [{version}] - wrapper release"
+        };
+
+        string result = changelog.ReleaseWithVersion(new DateTime(2024, 6, 1), "0.6.0", "### Added\n- New feature").ToString();
+
+        Assert.That(result, Does.Contain("## [0.6.0] - wrapper release"));
+        Assert.That(new ChangeLog(result).LastVersion, Is.EqualTo("0.6.0"));
+    }
 }

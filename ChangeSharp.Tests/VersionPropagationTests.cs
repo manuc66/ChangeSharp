@@ -57,18 +57,66 @@ public class VersionPropagationTests
     }
 
     [Test]
-    public void MSBuildHandler_AddsVersionElement_IfMissing()
+    public void MSBuildHandler_DoesNotCreateVersionElement_WhenMissing()
     {
+        const string original = "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net7.0</TargetFramework></PropertyGroup></Project>";
         string csprojPath = Path.Combine(_tempPath, "test_no_version.csproj");
-        File.WriteAllText(csprojPath, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net7.0</TargetFramework></PropertyGroup></Project>");
+        File.WriteAllText(csprojPath, original);
 
         var handler = new MSBuildVersionHandler();
         var target = new VersionTargetConfig { Path = "test_no_version.csproj" };
-        
-        handler.UpdateVersion(_tempPath, target, "2.0.0");
 
-        string updated = File.ReadAllText(csprojPath);
-        Assert.That(updated, Does.Contain("<Version>2.0.0</Version>"));
+        string? warning = handler.UpdateVersion(_tempPath, target, "2.0.0");
+
+        Assert.That(warning, Is.Not.Null);
+        Assert.That(warning, Does.Contain("no <Version> or <VersionPrefix>"));
+        Assert.That(File.ReadAllText(csprojPath), Is.EqualTo(original));
+    }
+
+    [Test]
+    public void MSBuildHandler_PreservesCommentsBlankLinesAndNoXmlDeclaration()
+    {
+        string original = """
+            <Project>
+              <!-- Central version for all projects -->
+
+              <PropertyGroup>
+                <Version>1.0.0</Version>
+
+                <!-- Other shared settings -->
+                <Nullable>enable</Nullable>
+              </PropertyGroup>
+            </Project>
+            """.Replace("\r\n", "\n") + "\n";
+
+        string propsPath = Path.Combine(_tempPath, "Directory.Build.props");
+        File.WriteAllText(propsPath, original, new System.Text.UTF8Encoding(false));
+
+        var handler = new MSBuildVersionHandler();
+        string? warning = handler.UpdateVersion(_tempPath, new VersionTargetConfig { Path = "Directory.Build.props" }, "1.7.0");
+
+        Assert.That(warning, Is.Null);
+        string updated = File.ReadAllText(propsPath);
+        Assert.That(updated, Is.EqualTo(original.Replace("<Version>1.0.0</Version>", "<Version>1.7.0</Version>")));
+    }
+
+    [Test]
+    public void MSBuildHandler_PreservesBomAndCrlf()
+    {
+        const string original = "<Project>\r\n  <PropertyGroup>\r\n    <Version>1.0.0</Version>\r\n  </PropertyGroup>\r\n</Project>\r\n";
+        string propsPath = Path.Combine(_tempPath, "version.props");
+        File.WriteAllText(propsPath, original, new System.Text.UTF8Encoding(true));
+
+        var handler = new MSBuildVersionHandler();
+        string? warning = handler.UpdateVersion(_tempPath, new VersionTargetConfig { Path = "version.props" }, "2.0.0");
+
+        Assert.That(warning, Is.Null);
+        byte[] bytes = File.ReadAllBytes(propsPath);
+        Assert.That(bytes[0], Is.EqualTo(0xEF));
+        Assert.That(bytes[1], Is.EqualTo(0xBB));
+        Assert.That(bytes[2], Is.EqualTo(0xBF));
+        string updated = System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+        Assert.That(updated, Is.EqualTo(original.Replace("1.0.0", "2.0.0")));
     }
 
     [Test]

@@ -1,0 +1,15 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/SolutionItems/">
+    <File Path=".gitignore" />
+    <File Path="LICENSE" />
+  </Folder>
+  <Project Path="ChangeSharp.Cli/ChangeSharp.Cli.csproj" />
+  <Project Path="ChangeSharp.Mcp/ChangeSharp.Mcp.csproj" />
+  <Project Path="ChangeSharp.Tests/ChangeSharp.Tests.csproj" />
+  <Project Path="ChangeSharp/ChangeSharp.csproj" />
+</Solution>

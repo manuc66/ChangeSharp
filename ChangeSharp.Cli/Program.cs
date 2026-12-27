@@ -264,6 +264,7 @@ class Program
                     return o.Ok(new { version = next }, () => Console.WriteLine(next));
 
                 var newTargets = manager.DiscoverNewTargets();
+                var warnings = GetUnreleasedWarnings(manager);
 
                 return o.Ok(new
                 {
@@ -272,9 +273,12 @@ class Program
                     nextVersion = next,
                     aggregatedChanges = count > 0 ? merged.ToChangelogString() : null,
                     sections = count > 0 ? merged.Sections.ToDictionary(kv => kv.Key, kv => kv.Value) : null,
-                    untrackedTargets = newTargets.Select(t => new { path = t.Path, type = t.Type }).ToList()
+                    untrackedTargets = newTargets.Select(t => new { path = t.Path, type = t.Type }).ToList(),
+                    warnings
                 }, () =>
                 {
+                    foreach (var w in warnings)
+                        Console.Error.WriteLine($"Warning: {w}");
                     Console.WriteLine($"Unreleased fragments found: {count}");
                     if (count > 0)
                     {
@@ -300,6 +304,12 @@ class Program
         return statusCommand;
     }
 
+    private static string[] GetUnreleasedWarnings(WorkspaceManager manager)
+    {
+        string? warning = manager.GetUnreleasedWarning();
+        return warning != null ? [warning] : [];
+    }
+
     private static Command BuildValidateCommand()
     {
         var requireFragmentsOption = new Option<bool>("--require-fragments") { Description = "Fail if no unreleased fragments are found." };
@@ -316,12 +326,18 @@ class Program
             {
                 var manager = new WorkspaceManager();
                 var results = manager.Validate();
+                var warnings = GetUnreleasedWarnings(manager);
 
                 if (results.Count == 0)
                 {
                     if (requireFragments)
                         return o.Err("No unreleased fragments found, but --require-fragments was specified.", ExitCodeValidationError);
-                    return o.Ok(new { fragmentsValidated = 0 }, () => Console.WriteLine("No unreleased fragments found to validate."));
+                    return o.Ok(new { fragmentsValidated = 0, warnings }, () =>
+                    {
+                        foreach (var w in warnings)
+                            Console.Error.WriteLine($"Warning: {w}");
+                        Console.WriteLine("No unreleased fragments found to validate.");
+                    });
                 }
 
                 bool hasErrors = results.Any(r => !r.IsValid);
@@ -343,21 +359,24 @@ class Program
                 var jsonResults = results.Select(r => new { file = r.FilePath, valid = r.IsValid, errors = r.Errors }).ToList();
 
                 return hasErrors
-                    ? ReportValidationErrors(o, results, jsonResults)
-                    : ReportValidationSuccess(o, results, jsonResults);
+                    ? ReportValidationErrors(o, results, jsonResults, warnings)
+                    : ReportValidationSuccess(o, results, jsonResults, warnings);
             }
             catch (Exception ex) { return o.Err(ex.Message); }
         });
         return validateCommand;
     }
 
-    private static int ReportValidationErrors(Output o, List<ValidationResult> results, object jsonResults) =>
+    private static int ReportValidationErrors(Output o, List<ValidationResult> results, object jsonResults, string[] warnings) =>
         o.Err("Validation failed.", ExitCodeValidationError, new
         {
             fragmentsValidated = results.Count,
-            results = jsonResults
+            results = jsonResults,
+            warnings
         }, () =>
         {
+            foreach (var w in warnings)
+                Console.Error.WriteLine($"Warning: {w}");
             foreach (var r in results)
             {
                 if (r.IsValid)
@@ -372,12 +391,18 @@ class Program
             Console.WriteLine($"\n{results.Count(r => !r.IsValid)} fragment(s) failed validation.");
         });
 
-    private static int ReportValidationSuccess(Output o, List<ValidationResult> results, object jsonResults) =>
+    private static int ReportValidationSuccess(Output o, List<ValidationResult> results, object jsonResults, string[] warnings) =>
         o.Ok(new
         {
             fragmentsValidated = results.Count,
-            results = jsonResults
-        }, () => Console.WriteLine("All fragments are valid."));
+            results = jsonResults,
+            warnings
+        }, () =>
+        {
+            foreach (var w in warnings)
+                Console.Error.WriteLine($"Warning: {w}");
+            Console.WriteLine("All fragments are valid.");
+        });
 
     private static Command BuildReleaseCommand()
     {
@@ -522,11 +547,13 @@ class Program
         var branchOption = new Option<string>("--branch") { Description = "Specific branch name to use for pre-release." };
         var listOption = new Option<bool>("--list") { Description = "List all active pre-releases." };
         var promoteOption = new Option<bool>("--promote") { Description = "Promote the latest pre-release to a final release." };
+        var allowUnsafePromoteOption = new Option<bool>("--allow-unsafe-promote") { Description = "Bypass --api-min-level and SemverPolicy.MaxImpact gates when promoting." };
         var channelOption = new Option<string>("--channel") { Description = "Optional release channel (e.g. alpha, beta, rc)." };
 
         var prereleaseCommand = new Command("prerelease", "Handle pre-release versions based on branches.")
         {
-            branchOption, listOption, promoteOption, channelOption, DryRunOption, JsonOption
+            branchOption, listOption, promoteOption, allowUnsafePromoteOption, channelOption,
+            ApiMinLevelOption, ApiMinLevelWarnOption, DryRunOption, JsonOption
         };
 
         prereleaseCommand.SetAction(parseResult =>
@@ -561,6 +588,16 @@ class Program
                 }
                 else if (promote)
                 {
+                    var gate = manager.GetReleaseGateResult(parseResult.GetValue(ApiMinLevelOption), allowMajor: false);
+                    bool allowUnsafe = parseResult.GetValue(allowUnsafePromoteOption);
+                    if (gate.Blocked && !allowUnsafe)
+                    {
+                        return o.Err($"Promotion blocked by safety gates: {gate.Message} Pass --allow-unsafe-promote to promote anyway.",
+                            ExitCodeValidationError, new { blockedBy = "safety_gates" });
+                    }
+                    if (gate.Blocked)
+                        o.Warn($"Safety gates bypassed via --allow-unsafe-promote: {gate.Message}");
+
                     string finalVersion = manager.PromotePrerelease(branch, dryRun);
                     return o.Ok(new { action = "promote", version = finalVersion, dryRun },
                         () => Console.WriteLine(dryRun

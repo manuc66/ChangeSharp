@@ -1,3 +1,5 @@
+using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 
 namespace ChangeSharp.VersionPropagation;
@@ -19,10 +21,17 @@ public class MSBuildVersionHandler : IVersionPropagationHandler
         if (!File.Exists(fullPath))
             return $"MSBuild version target not found: {target.Path}";
 
+        var format = TextFileFormat.Read(fullPath, out string original);
+
         XDocument doc;
-        using (var stream = File.OpenRead(fullPath))
+        using (var reader = new StringReader(original))
+        using (var xmlReader = XmlReader.Create(reader, new XmlReaderSettings
         {
-            doc = XDocument.Load(stream);
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null
+        }))
+        {
+            doc = XDocument.Load(xmlReader, LoadOptions.PreserveWhitespace);
         }
 
         var versionElements = doc.Descendants("Version").ToList();
@@ -30,27 +39,38 @@ public class MSBuildVersionHandler : IVersionPropagationHandler
 
         if (!versionElements.Any() && !versionPrefixElements.Any())
         {
-            var propertyGroup = doc.Descendants("PropertyGroup").FirstOrDefault();
-            if (propertyGroup != null)
-            {
-                propertyGroup.Add(new XElement("Version", nextVersion));
-            }
-            else
-            {
-                var project = doc.Root;
-                if (project != null)
-                {
-                    project.Add(new XElement("PropertyGroup", new XElement("Version", nextVersion)));
-                }
-            }
-        }
-        else
-        {
-            foreach (var el in versionElements) el.Value = nextVersion;
-            foreach (var el in versionPrefixElements) el.Value = nextVersion;
+            // Never create <Version> in projects that rely on centralized versioning
+            // (e.g. Directory.Build.props or /p:Version=... injected in CI).
+            return $"MSBuild version target has no <Version> or <VersionPrefix> element: {target.Path} " +
+                   "(skipped; add the element explicitly to opt in).";
         }
 
-        doc.Save(fullPath);
+        foreach (var el in versionElements) el.Value = nextVersion;
+        foreach (var el in versionPrefixElements) el.Value = nextVersion;
+
+        using var output = new MemoryStream();
+        var settings = new XmlWriterSettings
+        {
+            Encoding = format.Encoding,
+            OmitXmlDeclaration = doc.Declaration == null,
+            Indent = false,
+            NewLineHandling = NewLineHandling.None
+        };
+        using (var writer = XmlWriter.Create(output, settings))
+        {
+            doc.Save(writer);
+        }
+
+        // XmlReader normalizes CRLF to LF per the XML spec; restore the original line endings.
+        byte[] written = output.ToArray();
+        byte[] preamble = format.Encoding.GetPreamble();
+        string serialized = format.Encoding.GetString(written, preamble.Length, written.Length - preamble.Length);
+        byte[] body = format.Encoding.GetBytes(TextFileFormat.NormalizeLineEndings(serialized, format.NewLine));
+
+        byte[] finalBytes = new byte[preamble.Length + body.Length];
+        Buffer.BlockCopy(preamble, 0, finalBytes, 0, preamble.Length);
+        Buffer.BlockCopy(body, 0, finalBytes, preamble.Length, body.Length);
+        File.WriteAllBytes(fullPath, finalBytes);
         return null;
     }
 }

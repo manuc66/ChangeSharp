@@ -1,7 +1,10 @@
-# ChangeSharp Audit & Correction Plan
+# ChangeSharp Audit & Correction Plan (historical)
 
-> Generated from an exhaustive ("autistic") code review.
-> Use this document to track fixes, prioritize work, and verify completeness before releases.
+> **Historical document — do not use as a description of the current code.**
+> Generated from an exhaustive code review of an older revision; many listed findings
+> (including `AllowAgentRelease` defaults and `MSBuildVersionHandler` behavior) are
+> outdated. Check `ChangeSharpConfig.cs` and the active guides in `docs/` for the
+> current behavior.
 
 ---
 
@@ -97,6 +100,8 @@ After `ReleaseWithVersion`, no `## [Unreleased]` header is re-inserted into CHAN
 
 ### B1. 🟠 MCP server — releases blocked by default with confusing config
 **File:** `ChangeSharp.Mcp/Program.cs:186-208` + `ChangeSharp/ChangeSharpConfig.cs:19`
+
+> **Resolved (historical finding):** `SecurityConfig.AllowAgentRelease` now defaults to `true`; see `ChangeSharpConfig.cs` and `docs/McpIntegration.md`.
 
 `SecurityConfig.AllowAgentRelease` defaults to `false`. Combined with `config.Security.RequireApproval || config.Security.AllowAgentRelease == false`, the MCP server is effectively **read-only by default**. The user must set BOTH `AllowAgentRelease: true` in config AND `CHANGESHARP_ALLOW_UNSAFE_RELEASE=true` env var.
 

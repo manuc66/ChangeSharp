@@ -68,6 +68,7 @@ public class ChangelogParser
 
     private static string Deindent(string input)
     {
+        string newLine = TextFileFormat.DetectNewLine(input);
         var lines = input.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
         
         // Step 1: Identify headings and trim them, and find min indent of non-heading lines
@@ -96,7 +97,7 @@ public class ChangelogParser
 
         if (minIndent == int.MaxValue || minIndent == 0)
         {
-            return string.Join(Environment.NewLine, lines);
+            return string.Join(newLine, lines);
         }
 
         // Step 2: Strip the minimum indentation from non-heading lines
@@ -117,7 +118,7 @@ public class ChangelogParser
             }
         }
 
-        return string.Join(Environment.NewLine, lines);
+        return string.Join(newLine, lines);
     }
 
     private static bool IsHeading(string line)

@@ -1,6 +1,11 @@
-# Code Review
+# Code Review (historical)
 
-> Snapshot of the codebase as of 2026-06-24. Build: OK (0 errors, 6 warnings). Tests: 60/60 passing. Target framework: net10.0.
+> **Historical document — do not use as a description of the current code.**
+> This is a snapshot as of 2026-06-24 (net10.0, 60/60 tests). Most findings below —
+> including `--json`, approval gates, safety gates, CI samples and the `Changed` default —
+> have since been addressed. Consult the current source and the active guides in
+> `docs/` (e.g. [SemVer Rules](SemVer%20Rules.md), [Approval Gates](features/ApprovalGates.md))
+> for the actual behavior.
 
 This document lists the most important findings, ordered by severity.
 

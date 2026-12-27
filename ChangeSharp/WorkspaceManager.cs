@@ -71,7 +71,7 @@ public class WorkspaceManager
 
             var options = new JsonSerializerOptions { WriteIndented = true };
             string json = JsonSerializer.Serialize(config, options);
-            File.WriteAllText(ConfigFilePath, json, Encoding.UTF8);
+            TextFileFormat.UpdateExisting(ConfigFilePath, json);
         }
 
         // 2. Create unreleased directory
@@ -108,7 +108,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ";
-            File.WriteAllText(changelogPath, defaultChangelog, Encoding.UTF8);
+            TextFileFormat.UpdateExisting(changelogPath, defaultChangelog);
         }
 
         return newTargets;
@@ -128,6 +128,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
     public List<VersionTargetConfig> DiscoverVersionTargets()
     {
+        var discovery = File.Exists(ConfigFilePath) ? LoadConfig().VersionDiscovery : new VersionDiscoveryConfig();
+        if (!discovery.Enabled) return new List<VersionTargetConfig>();
+
         var targets = new List<VersionTargetConfig>();
         var rootDir = new DirectoryInfo(_basePath);
 
@@ -138,12 +141,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         // Directories to skip
         var skipDirs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "bin", "obj", ".git", "node_modules", ".changesharp" };
 
-        DiscoverRecursive(rootDir, targets, msbuildPatterns, jsonPatterns, skipDirs, 0, 3); // max depth 3
+        DiscoverRecursive(rootDir, targets, msbuildPatterns, jsonPatterns, skipDirs, discovery.IgnoredPaths, 0, 3); // max depth 3
 
         return targets;
     }
 
-    private void DiscoverRecursive(DirectoryInfo dir, List<VersionTargetConfig> targets, string[] msbuildPatterns, string[] jsonPatterns, HashSet<string> skipDirs, int currentDepth, int maxDepth)
+    private void DiscoverRecursive(DirectoryInfo dir, List<VersionTargetConfig> targets, string[] msbuildPatterns, string[] jsonPatterns,
+        HashSet<string> skipDirs, List<string> ignoredPaths, int currentDepth, int maxDepth)
     {
         if (currentDepth > maxDepth) return;
         if (skipDirs.Contains(dir.Name)) return;
@@ -152,9 +156,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         {
             foreach (var file in dir.GetFiles(pattern))
             {
+                string relativePath = Path.GetRelativePath(_basePath, file.FullName);
+                if (IsIgnoredPath(relativePath, ignoredPaths)) continue;
                 targets.Add(new VersionTargetConfig
                 {
-                    Path = Path.GetRelativePath(_basePath, file.FullName),
+                    Path = relativePath,
                     Type = "msbuild"
                 });
             }
@@ -164,9 +170,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         {
             foreach (var file in dir.GetFiles(pattern))
             {
+                string relativePath = Path.GetRelativePath(_basePath, file.FullName);
+                if (IsIgnoredPath(relativePath, ignoredPaths)) continue;
                 targets.Add(new VersionTargetConfig
                 {
-                    Path = Path.GetRelativePath(_basePath, file.FullName),
+                    Path = relativePath,
                     Type = "json",
                     JsonPath = "version"
                 });
@@ -175,8 +183,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
         foreach (var subDir in dir.GetDirectories())
         {
-            DiscoverRecursive(subDir, targets, msbuildPatterns, jsonPatterns, skipDirs, currentDepth + 1, maxDepth);
+            DiscoverRecursive(subDir, targets, msbuildPatterns, jsonPatterns, skipDirs, ignoredPaths, currentDepth + 1, maxDepth);
         }
+    }
+
+    private static bool IsIgnoredPath(string relativePath, List<string> ignoredPaths)
+    {
+        string normalized = relativePath.Replace('\\', '/');
+        string fileName = Path.GetFileName(normalized);
+        foreach (string raw in ignoredPaths)
+        {
+            string pattern = raw.Replace('\\', '/').Trim().TrimEnd('/');
+            if (pattern.Length == 0) continue;
+
+            bool hasWildcard = pattern.Contains('*') || pattern.Contains('?');
+            string body = Regex.Escape(pattern)
+                .Replace(@"\*\*", ".*", StringComparison.Ordinal)
+                .Replace(@"\*", "[^/]*", StringComparison.Ordinal)
+                .Replace(@"\?", ".", StringComparison.Ordinal);
+            string suffix = hasWildcard ? "$" : "(?:/.*)?$";
+
+            if (Regex.IsMatch(normalized, "^" + body + suffix, RegexOptions.IgnoreCase, RegexTimeout)) return true;
+            if (!pattern.Contains('/') && Regex.IsMatch(fileName, "^" + body + "$", RegexOptions.IgnoreCase, RegexTimeout)) return true;
+        }
+        return false;
     }
 
     public List<ValidationResult> Validate()
@@ -409,8 +439,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         // Normalize category naming (e.g. "Breaking Changes" vs "Added")
         string formattedCategory = NormalizeCategory(category);
 
-        string content = $"### {formattedCategory}{Environment.NewLine}- {message}{Environment.NewLine}";
-        File.WriteAllText(filePath, content, Encoding.UTF8);
+        string content = $"### {formattedCategory}\n- {message}\n";
+        TextFileFormat.UpdateExisting(filePath, content);
 
         return filePath;
     }
@@ -440,8 +470,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
             targetPath = Path.Combine(unreleasedPath, $"{Slugify(changelistName)}.md");
             if (!File.Exists(targetPath))
             {
-                string newContent = $"### {formattedCategory}{Environment.NewLine}- {message}{Environment.NewLine}";
-                File.WriteAllText(targetPath, newContent, Encoding.UTF8);
+                string newContent = $"### {formattedCategory}\n- {message}\n";
+                TextFileFormat.UpdateExisting(targetPath, newContent);
                 return (targetPath, false, formattedCategory);
             }
         }
@@ -470,7 +500,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         if (existing.Any(item => item.Trim() == bullet.Trim()))
             throw new InvalidOperationException($"'{message}' already exists in the '{formattedCategory}' section of {Path.GetFileName(targetPath)}.");
 
-        File.WriteAllText(targetPath, AddBulletToSection(content, formattedCategory, bullet), Encoding.UTF8);
+        TextFileFormat.UpdateExisting(targetPath, AddBulletToSection(content, formattedCategory, bullet));
         return (targetPath, true, formattedCategory);
     }
 
@@ -495,7 +525,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         {
             string tail = content.TrimEnd('\n', ' ', '\t');
             string separator = string.IsNullOrEmpty(tail) ? "" : "\n\n";
-            return tail + separator + $"### {category}{Environment.NewLine}{bullet}{Environment.NewLine}";
+            return tail + separator + $"### {category}\n{bullet}\n";
         }
 
         int sectionEnd = lines.Length;
@@ -526,6 +556,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
                 FileName = GitExecutable,
                 Arguments = "rev-parse --abbrev-ref HEAD",
                 RedirectStandardOutput = true,
+                RedirectStandardError = true,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WorkingDirectory = _basePath
@@ -533,14 +564,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
             using var process = System.Diagnostics.Process.Start(startInfo);
             if (process == null) return null;
-            
+
             string branch = process.StandardOutput.ReadToEnd().Trim();
+            process.StandardError.ReadToEnd(); // Consume stderr so git does not pollute the CLI's stderr outside repositories.
             process.WaitForExit();
-            
+
             return process.ExitCode == 0 ? branch : null;
         }
-        catch
+        catch (Exception)
         {
+            // git is unavailable or _basePath is not a repository: no branch name available.
             return null;
         }
     }
@@ -620,20 +653,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         return config.Security.DryRunByDefault;
     }
 
+    /// <summary>
+    /// Returns a diagnostic when the changelog's "## [Unreleased]" section contains
+    /// handwritten content that is not backed by fragments.
+    /// </summary>
+    public string? GetUnreleasedWarning()
+    {
+        var config = LoadConfig();
+        string changelogPath = Path.Combine(_basePath, config.ChangelogPath);
+        if (!File.Exists(changelogPath)) return null;
+
+        _ = TextFileFormat.Read(changelogPath, out string unreleasedChangelogContent);
+        var changeLog = new ChangeLog(unreleasedChangelogContent);
+        string content = changeLog.GetUnreleasedContent();
+        if (content.Length == 0) return null;
+
+        if (changeLog.GetUnreleasedNonProseContent().Length > 0)
+        {
+            return $"CHANGELOG.md '## [Unreleased]' contains handwritten entries that are not fragments. " +
+                   $"Freeform prose is preserved, but bullet entries are not included in release notes. " +
+                   $"Move them to '{config.UnreleasedDir}' as fragments.";
+        }
+
+        return $"CHANGELOG.md '## [Unreleased]' contains freeform prose. It is preserved on release " +
+               $"but is not included in release notes; consider moving notes into '{config.UnreleasedDir}' fragments.";
+    }
+
     public (string Version, string[] Warnings) Release(DateTime releaseDate, bool dryRun = false, string? forcedVersion = null)
     {
         var config = LoadConfig();
+        if (!config.ReleaseHeaderTemplate.Contains("## [{version}]", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                $"Invalid ReleaseHeaderTemplate '{config.ReleaseHeaderTemplate}': it must contain '## [{{version}}]' " +
+                "so that subsequent releases can detect the current version.");
+        }
+
         string unreleasedPath = Path.Combine(_basePath, config.UnreleasedDir);
         string releasingPath = Path.Combine(_basePath, config.ReleasingDir);
         string changelogPath = Path.Combine(_basePath, config.ChangelogPath);
         var warnings = new List<string>();
+
+        string? unreleasedWarning = GetUnreleasedWarning();
+        if (unreleasedWarning != null) warnings.Add(unreleasedWarning);
 
         if (dryRun)
         {
             GetStatus(out int count, out ChangeSet merged, out string current, out string next);
             if (forcedVersion != null) next = forcedVersion;
             if (count == 0) throw new InvalidOperationException("No unreleased fragments found to release.");
-            return (next, []);
+            return (next, warnings.ToArray());
         }
 
         // 1. Transactional check & move
@@ -693,16 +762,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         string currentVersion = GetCurrentVersion(config);
         
         // 3. Update CHANGELOG.md
-        string changelogContent = File.Exists(changelogPath) 
-            ? File.ReadAllText(changelogPath, Encoding.UTF8) 
-            : GetDefaultChangelog();
-            
-        var changeLog = new ChangeLog(changelogContent);
+        string changelogContent = GetDefaultChangelog();
+        if (File.Exists(changelogPath))
+            _ = TextFileFormat.Read(changelogPath, out changelogContent);
+
+        var changeLog = new ChangeLog(changelogContent)
+        {
+            ReleaseHeaderTemplate = config.ReleaseHeaderTemplate
+        };
         string nextVersion;
+        string expectedSegment = mergedChangeSet.ToChangelogString().Trim();
 
         // Check if current version already contains these changes (resumed run)
         string? currentContent = changeLog.GetVersionContent(currentVersion);
-        if (currentVersion != "0.0.0" && currentContent != null && currentContent == mergedChangeSet.ToChangelogString().Trim())
+        if (currentVersion != "0.0.0" && currentContent != null
+            && TextFileFormat.NormalizeLineEndings(currentContent, "\n") == TextFileFormat.NormalizeLineEndings(expectedSegment, "\n"))
         {
             nextVersion = forcedVersion ?? currentVersion;
         }
@@ -710,12 +784,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         {
             var (computedVersion, versionWarning) = NextVersionComputer.ComputeVersionWithWarning(currentVersion, mergedChangeSet, config.SemverPolicy);
             nextVersion = forcedVersion ?? computedVersion;
-            
+
             if (versionWarning != null)
                 warnings.Add(versionWarning);
 
             string? existingContent = changeLog.GetVersionContent(nextVersion);
-            if (existingContent != null && existingContent == mergedChangeSet.ToChangelogString().Trim())
+            if (existingContent != null && TextFileFormat.NormalizeLineEndings(existingContent, "\n") == TextFileFormat.NormalizeLineEndings(expectedSegment, "\n"))
             {
             }
             else if (existingContent != null)
@@ -725,7 +799,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
             else
             {
                 var updatedChangelog = changeLog.ReleaseWithVersion(releaseDate, nextVersion, mergedChangeSet.ToChangelogString());
-                File.WriteAllText(changelogPath, updatedChangelog.ToString(), Encoding.UTF8);
+                TextFileFormat.UpdateExisting(changelogPath, updatedChangelog.ToString());
             }
         }
 
@@ -914,7 +988,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
             Timestamp = DateTime.UtcNow
         };
         string newJson = JsonSerializer.Serialize(newInfo, new JsonSerializerOptions { WriteIndented = true });
-        File.WriteAllText(infoPath, newJson, Encoding.UTF8);
+        TextFileFormat.UpdateExisting(infoPath, newJson);
 
         return (nextPrerelease, warning);
     }
@@ -1035,38 +1109,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
         }
     }
 
-    public string GetCurrentBranch()
-    {
-        try
-        {
-            var startInfo = new System.Diagnostics.ProcessStartInfo
-            {
-                FileName = GitExecutable,
-                Arguments = "rev-parse --abbrev-ref HEAD",
-                RedirectStandardOutput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WorkingDirectory = _basePath
-            };
-
-            using var process = System.Diagnostics.Process.Start(startInfo);
-            if (process == null) return "main";
-            
-            string output = process.StandardOutput.ReadToEnd().Trim();
-            process.WaitForExit();
-            
-            if (process.ExitCode == 0 && !string.IsNullOrEmpty(output))
-            {
-                return output;
-            }
-        }
-        catch
-        {
-            // Fallback if git is not available or not a repository
-        }
-
-        return "main";
-    }
+    public string GetCurrentBranch() => GetGitBranchName() ?? "main";
 
     public string SanitizeBranchName(string branchName, PreReleaseConfig? preReleaseConfig = null)
     {

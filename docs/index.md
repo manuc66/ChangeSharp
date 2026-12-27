@@ -4,6 +4,8 @@
 
 **ChangeSharp** is a command-line tool (.NET Tool) and a C# library designed to aggregate independent changelog fragments (changesets) formatted according to the *Keep a Changelog* specification. It consolidates them into a global changelog file and automatically calculates the next release version.
 
+> **Published tool version:** NuGet `2.9.0` is the latest released package. Commands and options introduced on `main` afterwards (`add`, `MaxImpact`/`BranchMaxImpact`, `--api-surface`, `--allow-unsafe-promote`, `VersionDiscovery`, `ReleaseHeaderTemplate`, BOM/EOL preservation) are scheduled for `2.10.0`; check your installed version with `changesharp --version`.
+
 ---
 
 ## 📖 Documentation Index

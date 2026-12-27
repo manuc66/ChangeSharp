@@ -5,6 +5,9 @@ namespace ChangeSharp
     {
         public ChangeLog(string content) { }
         public string LastVersion { get; }
+        public string? ReleaseHeaderTemplate { get; set; }
+        public string GetUnreleasedContent() { }
+        public string GetUnreleasedProse() { }
         public string? GetVersionContent(string version) { }
         public ChangeSharp.ChangeLog Release(System.DateTime dateTime, params string[] changesets) { }
         public ChangeSharp.ChangeLog ReleaseWithVersion(System.DateTime dateTime, string? forcedVersion, params string[] changesets) { }
@@ -47,10 +50,12 @@ namespace ChangeSharp
         public ChangeSharp.FragmentNamingConfig FragmentNaming { get; set; }
         public ChangeSharp.PreReleaseConfig PreRelease { get; set; }
         public string PrereleasesDir { get; set; }
+        public string ReleaseHeaderTemplate { get; set; }
         public string ReleasingDir { get; set; }
         public ChangeSharp.SecurityConfig Security { get; set; }
         public ChangeSharp.SemverPolicyConfig SemverPolicy { get; set; }
         public string UnreleasedDir { get; set; }
+        public ChangeSharp.VersionDiscoveryConfig VersionDiscovery { get; set; }
         public System.Collections.Generic.List<ChangeSharp.VersionTargetConfig> VersionTargets { get; set; }
     }
     public class ChangelogParser
@@ -118,6 +123,12 @@ namespace ChangeSharp
         public string? FilePath { get; set; }
         public bool IsValid { get; set; }
     }
+    public class VersionDiscoveryConfig
+    {
+        public VersionDiscoveryConfig() { }
+        public bool Enabled { get; set; }
+        public System.Collections.Generic.List<string> IgnoredPaths { get; set; }
+    }
     public class VersionTargetConfig
     {
         public VersionTargetConfig() { }
@@ -170,6 +181,7 @@ namespace ChangeSharp
                 "CapExceeded"})]
         public System.ValueTuple<bool, string, bool> GetReleaseGateResult(string? apiMinLevel, bool allowMajor) { }
         public void GetStatus(out int fragmentCount, out ChangeSharp.ChangeSet mergedChangeSet, out string currentVersion, out string nextVersion) { }
+        public string? GetUnreleasedWarning() { }
         [return: System.Runtime.CompilerServices.TupleElementNames(new string[] {
                 "Version",
                 "Body"})]

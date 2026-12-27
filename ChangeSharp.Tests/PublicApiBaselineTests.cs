@@ -12,11 +12,11 @@ public class PublicApiBaselineTests
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "ChangeSharp.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "ChangeSharp.slnx")))
                 return dir.FullName;
             dir = dir.Parent;
         }
-        throw new DirectoryNotFoundException("Could not locate the repository root (ChangeSharp.sln not found).");
+        throw new DirectoryNotFoundException("Could not locate the repository root (ChangeSharp.slnx not found).");
     }
 
     private static string GeneratePublicApi()

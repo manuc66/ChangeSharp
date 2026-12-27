@@ -1,0 +1,14 @@
+{
+  "stryker-config": {
+    "solution": "ChangeSharp.slnx",
+    "mutation-level": "Standard",
+    "mutate": ["**/*.cs", "!**/obj/**", "!**/bin/**"],
+    "reporters": ["Progress", "ClearText", "Html", "Json"],
+    "thresholds": {
+      "high": 80,
+      "low": 60,
+      "break": 0
+    },
+    "concurrency": 4
+  }
+}

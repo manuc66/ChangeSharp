@@ -159,13 +159,16 @@ Usage:
   ChangeSharp.Cli prerelease [options]
 
 Options:
-  --branch <branch>    Specific branch name to use for pre-release.
-  --list               List all active pre-releases.
-  --promote            Promote the latest pre-release to a final release.
-  --channel <channel>  Optional release channel (e.g. alpha, beta, rc).
-  --dry-run            Display what would happen without making any changes.
-  --json               Output in JSON format for machine consumption.
-  -?, -h, --help       Show help and usage information
+  --branch <branch>                Specific branch name to use for pre-release.
+  --list                           List all active pre-releases.
+  --promote                        Promote the latest pre-release to a final release.
+  --allow-unsafe-promote           Bypass --api-min-level and SemverPolicy.MaxImpact gates when promoting.
+  --channel <channel>              Optional release channel (e.g. alpha, beta, rc).
+  --api-min-level <api-min-level>  Minimum API impact level (patch, minor, major). Fails if fragments are below this level.
+  --api-min-level-warn             Only warn if --api-min-level is not met, do not fail.
+  --dry-run                        Display what would happen without making any changes.
+  --json                           Output in JSON format for machine consumption.
+  -?, -h, --help                   Show help and usage information
 
 
 ##### remove #####

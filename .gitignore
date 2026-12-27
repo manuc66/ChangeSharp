@@ -483,3 +483,8 @@ $RECYCLE.BIN/
 .obsidian/
 /.junie/
 .idea/
+# CocoIndex Code (ccc)
+/.cocoindex_code/
+
+# Stryker.NET mutation testing output
+/StrykerOutput/

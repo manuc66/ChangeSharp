@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/assets/logo.svg" alt="ChangeSharp" width="72" height="72"></p>
+
 # ChangeSharp
 
 Derive the version. Keep a Changelog.
@@ -31,6 +33,8 @@ gh release create v0.1.0 --title 0.1.0 \
 ## Documentation
 
 See the [documentation site](https://manuc66.github.io/ChangeSharp/) — quick start in [Getting Started](https://manuc66.github.io/ChangeSharp/getting-started/).
+
+> **Tool version:** the latest NuGet release is `2.9.0`. Features added on `main` after that release — `add`, `SemverPolicy.MaxImpact` / `BranchMaxImpact`, `--api-surface`, `--allow-unsafe-promote`, `VersionDiscovery`, `ReleaseHeaderTemplate`, and BOM/line-ending preservation — will ship in `2.10.0`. Until then, install from `main` if you need them.
 
 ## Features
 
