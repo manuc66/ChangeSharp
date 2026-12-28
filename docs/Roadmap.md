@@ -171,14 +171,14 @@ ChangeSharp.MCP    → AI/tooling adapter (Interface only)
     * Expose `Program` to the test project (`InternalsVisibleTo`) and invoke `Program.Main` with captured `Console` output.
     * Assert the `--json` payload shapes and exit codes for each command (init, new, status, validate, release, publish, prerelease, remove).
 
-### Before 2.10.0 (release checklist)
+### Before 3.0.0 (release checklist)
 
 - [x] **Stryker.NET** mutation testing: `stryker-config.json` + `mutation` CI job (report-only with `break: 0`; baseline score ~65%).
 - [x] **FsCheck** property-based tests: `ChangeSharp.Tests/PropertyTests.cs` via `FsCheck.NUnit`.
 - [x] **Project icon**: `docs/assets/logo.svg` used as MkDocs logo/favicon and in the README.
 - [x] **`.slnx` migration**: `ChangeSharp.slnx` replaces `ChangeSharp.sln` across CI, Stryker and tests.
 - [x] **SonarCloud / CI green**: the `analysis` auth failure seen from 2026-10-09 was transient; a rerun of the `.NET` workflow on 2026-12-28 passed all jobs (`analysis`, `build`, `api-surface`, `demo`). Keep an eye on `SONAR_TOKEN` if it recurs.
-- [ ] Publish `2.10.0` to NuGet and fix the `latest` flag on `gh release`.
+- [ ] Dispatch `.github/workflows/release.yml` (approve `release` environment) to publish `3.0.0` to NuGet and create the GitHub release; verify `v3.0.0` is marked `Latest`.
 
 ---
 
