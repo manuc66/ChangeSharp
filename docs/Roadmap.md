@@ -178,7 +178,7 @@ ChangeSharp.MCP    → AI/tooling adapter (Interface only)
 - [x] **Project icon**: `docs/assets/logo.svg` used as MkDocs logo/favicon and in the README.
 - [x] **`.slnx` migration**: `ChangeSharp.slnx` replaces `ChangeSharp.sln` across CI, Stryker and tests.
 - [x] **SonarCloud / CI green**: the `analysis` auth failure seen from 2026-10-09 was transient; a rerun of the `.NET` workflow on 2026-12-28 passed all jobs (`analysis`, `build`, `api-surface`, `demo`). Keep an eye on `SONAR_TOKEN` if it recurs.
-- [ ] Dispatch `.github/workflows/release.yml` (approve `release` environment) to publish `3.0.0` to NuGet and create the GitHub release; verify `v3.0.0` is marked `Latest`.
+- [x] Publish `3.0.0` to NuGet and create GitHub release `v3.0.0` (marked `Latest`); follow-up `3.0.1` adds the PNG package icon, license and README metadata.
 
 ---
 
