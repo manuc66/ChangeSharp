@@ -1,6 +1,41 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits"
+  ],
+  "enabledManagers": ["nuget", "pip_requirements", "github-actions"],
+  "schedule": ["before 6am on monday"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Group non-major NuGet updates into a single PR",
+      "matchManagers": ["nuget"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "NuGet minor & patch"
+    },
+    {
+      "description": "Keep SHA-pinned GitHub Actions and their version comments in sync",
+      "matchManagers": ["github-actions"],
+      "pinDigests": true
+    },
+    {
+      "description": "Isolate major upgrades for manual review",
+      "matchUpdateTypes": ["major"],
+      "groupName": "major upgrades"
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Update the dotnet-stryker global tool version pinned in CI",
+      "fileMatch": ["^\\.github/workflows/dotnet\\.yml$"],
+      "matchStrings": ["dotnet tool install --global dotnet-stryker --version (?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "depNameTemplate": "dotnet-stryker",
+      "datasourceTemplate": "nuget"
+    }
   ]
 }

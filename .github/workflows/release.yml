@@ -132,6 +132,10 @@ jobs:
           git config user.email "github-actions@github.com"
           git add .
           git commit -m "chore: release $NEXT_VERSION"
+          # The release job may wait for environment approval while main advances;
+          # rebase onto the latest main before tagging to keep the atomic push fast-forward.
+          git fetch origin main
+          git rebase origin/main
           git tag v$NEXT_VERSION
           git push --atomic origin main v$NEXT_VERSION
 
