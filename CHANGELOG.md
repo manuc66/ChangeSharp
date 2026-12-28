@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-28
+
+### Breaking Changes
+- `changesharp prerelease --promote` now enforces `--api-min-level` and `SemverPolicy.MaxImpact` gates before promoting. Automation that relies on bypassing them must pass `--allow-unsafe-promote` explicitly.
+
+### Changed
+- Migrate `ChangeSharp.sln` to `ChangeSharp.slnx` and update CI, Stryker config, and repo-root discovery in tests to use the new solution format.
+
+### Added
+- Run the release prepare job on every push to main; keep the release job manual via a protected environment with required reviewers
+- Roadmap: document the on-demand (workflow_dispatch) release option
+- Add FsCheck property-based tests (`FsCheck.NUnit`) covering SemVer monotonicity, change-set merge idempotence, parser round-trip, `[Unreleased]` prose preservation and branch-name sanitization.
+- Add Stryker.NET mutation testing (`stryker-config.json` + `mutation` CI job, report-only with `break: 0`).
+- Add a project icon (`docs/assets/logo.svg`) used as the documentation logo/favicon and in the README.
+- Trigger the release workflow manually (workflow_dispatch) instead of on every push to main
+- Add command: append a change to the open changelist (--separate/--fragment/--changelist), trunk-safe on the default branch
+- SemverPolicy.BranchMaxImpact: per-branch impact caps (e.g. release/* only accepts fixes)
+- Validate the public API surface with a single command (changesharp validate --api-surface): regenerate surfaces, check baselines, derive impact vs origin/main, gate fragments - CI job reduced to one step
+- Support piping the fragment description via stdin or a file (--file) in changesharp new
+- Interactive category menu in changesharp new: arrow-key navigation, descriptions with SemVer impact, Enter/Esc/number shortcuts
+- Add `VersionDiscovery.Enabled` and `VersionDiscovery.IgnoredPaths` (glob patterns) to disable or limit automatic target discovery on centrally versioned repositories.
+- Add `ReleaseHeaderTemplate` with `{version}` and `{date}` placeholders for custom release headers.
+- Add `--allow-unsafe-promote`, `--api-min-level` and `--api-min-level-warn` to `changesharp prerelease --promote`.
+- SemverPolicy.MaxImpact cap: block fragments/releases that would force a Major bump unless --allow-major is passed (new + release)
+- Sample workspace samples/maximpact-gate demonstrating the MaxImpact cap (run-demo.sh)
+- Dogfood the API Surface Gate on ChangeSharp itself: committed baselines (CLI help, MCP tools, library public API) + update script + api-surface CI job + PublicApiBaselineTests
+- Expose the safety gates on MCP tools: validate_fragments apiMinLevel, perform_release allowMajor/apiMinLevel
+- Unify safety-gate orchestration in the library (GetCreateFragmentError, GetReleaseGateResult) so the CLI and MCP share the same gate sequence
+- Record explicit --allow-major decisions in release output (audit trail, CLI + MCP)
+- Document the full release flow (commit, tag, forge release) after changesharp release in the README
+
+### Fixed
+- Preserve freeform prose under `## [Unreleased]` when releasing or updating the unreleased section, and warn on status/validate/release when handwritten entries are not backed by fragments.
+- Preserve UTF-8 BOM (or absence of BOM) and LF/CRLF line endings across written files instead of injecting a BOM and `Environment.NewLine`.
+- Suppress `git` stderr when no repository is present so JSON output is clean.
+- Exclude thin CLI/MCP entry points from Codecov coverage (they are not unit-tested by design)
+- Require an explicit category when changesharp new is non-interactive (no silent default to Added)
+- Fix `VersionTargets` doc examples to use `"Type": "regex"` instead of the removed `"Handler": "Regex"` property, with a test deserializing examples against the real config types.
+- Mark `docs/CodeReview.md` and `docs/AuditPlan.md` as historical documents and document the tool version required for features added after 2.9.0.
+- `MSBuildVersionHandler` no longer creates `<Version>` in files that omit it; it only updates existing `<Version>` / `<VersionPrefix>` elements and returns a warning when skipped.
+- Preserve comments, blank lines, XML declaration and line endings when updating MSBuild version files.
+- Upgrade actions/checkout and actions/setup-dotnet to v5 (Node 24)
+- Keep CLI/MCP measured in Codecov (no masking); lower patch gate to 70%
+- Reduce CodeFactor cognitive-complexity findings in the interactive category menu and version-bump computation (behavior-preserving refactor)
+
 ## [2.9.0] - 2026-08-21
 
 ### Added
