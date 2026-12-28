@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-28
+
+### Added
+- Complete `renovate.json` with NuGet/pip/GitHub Actions managers, digest pinning, grouped minor/patch updates, dependency dashboard and a custom manager for the `dotnet-stryker` CLI version.
+
+### Fixed
+- Rebase the release commit onto the latest `main` before tagging so an approved release does not fail its atomic push when `main` advances during environment approval.
+- Include the 128x128 PNG project icon (`PackageIcon`), MIT license expression and README in both NuGet tool packages (`ChangeSharp.Cli` and `ChangeSharp.Mcp`).
+
 ## [3.0.0] - 2026-12-28
 
 ### Breaking Changes
